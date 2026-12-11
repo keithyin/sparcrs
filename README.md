@@ -140,6 +140,21 @@ as its differential oracle; the `sparc` crate itself is fully standalone.
 - The differential tests spawn the C++ oracle per scenario; they also serve
   as a regression suite for the known C++ UB documented above.
 
+### Releasing
+
+Pushing a `v*` tag triggers `.github/workflows/release.yml`, which verifies the
+tag against `sparc/Cargo.toml`, runs the test suite, `cargo package`-validates
+the crate, publishes it to crates.io, and creates a GitHub Release:
+
+```bash
+# bump sparc/Cargo.toml and CHANGELOG.md first
+git tag v0.7.0
+git push origin v0.7.0
+```
+
+The publish job requires a `CARGO_REGISTRY_TOKEN` repository secret holding a
+crates.io API token.
+
 ## Test data
 
 https://sourceforge.net/projects/sparc-consensus/files/testdata/

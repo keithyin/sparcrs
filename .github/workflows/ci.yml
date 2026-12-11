@@ -5,12 +5,16 @@ on:
     branches: [master, main]
   pull_request:
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       # 主 crate 不依赖任何 C++ 工具链，单独验证
       - run: cargo build -p sparc
       - run: cargo test -p sparc
@@ -22,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.85
+      - uses: Swatinem/rust-cache@v2
       - run: cargo test -p sparc
 
   lint:
@@ -31,6 +36,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
       - run: cargo fmt -p sparc --check
       - run: cargo clippy -p sparc --all-targets -- -D warnings
       - name: cargo doc (deny warnings)
@@ -48,6 +54,7 @@ jobs:
           # 完整历史，否则 --baseline-rev HEAD~1 在浅克隆下无法解析
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@cargo-semver-checks
       - run: cargo semver-checks --package sparc --baseline-rev "HEAD~1"
 
@@ -56,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: cargo test -p sparc
 
   # 差分对拍 + 基准编译：需要旧 C++ binding 作为 oracle
@@ -69,6 +77,10 @@ jobs:
           ref: master
           path: Sparc
       - uses: dtolnay/rust-toolchain@stable
+      # parity_tests 是独立 workspace，target 目录不在仓库根 target/
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: parity_tests -> target
       # 差分测试假定 oracle 位于 ../Sparc（工作区同级目录）
       - name: Place oracle at ../Sparc
         run: |

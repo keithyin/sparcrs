@@ -63,9 +63,9 @@ pub(crate) fn compute_consensus(
     let backbone_node_count = graph.backbone_node_count;
     let mut max_score: i64 = 0;
     let mut end_position_inclusive: usize = 0;
-    for index in 0..backbone_node_count {
-        if graph.nodes[index].score > max_score {
-            max_score = graph.nodes[index].score;
+    for (index, node) in graph.nodes.iter().enumerate().take(backbone_node_count) {
+        if node.score > max_score {
+            max_score = node.score;
             end_position_inclusive = index;
         }
     }
@@ -109,8 +109,7 @@ pub(crate) fn compute_consensus(
         mark_selected_path(&mut graph, end_position_inclusive);
         write_subgraph_dot(&graph, debug_config, "subgraph_cns.dot")?;
         if let Some(profile) = align_profile.as_mut() {
-            for index in 0..backbone_node_count {
-                let node = &graph.nodes[index];
+            for (index, node) in graph.nodes.iter().enumerate().take(backbone_node_count) {
                 let _ = write!(profile, "{index} {}", node.score);
                 if node.backbone_position > 0 {
                     let _ = write!(profile, " bb_coord: {}", node.backbone_position);

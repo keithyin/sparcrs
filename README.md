@@ -56,6 +56,43 @@ let queries = parse_m5(BufReader::new(m5)).unwrap();
 // for large files, stream records one by one with M5Reader (an Iterator)
 ```
 
+## CLI
+
+Install with cargo:
+
+```bash
+cargo install sparc-cli
+```
+
+The `sparc-cli` crate (binary `sparc-cli`) wraps the whole consensus pipeline,
+mirroring smicing's sparc draft stage: reads are filtered/sorted by
+length-deviation from the median, the first read after sorting becomes the
+initial backbone, the remaining reads are aligned against it with bandmap
+(EQX CIGAR output), and the alignments feed `sparc_consensus`. On
+too-few-passes, no alignments, or a sparc error it falls back to emitting the
+backbone as-is.
+
+```bash
+# full pipeline: pick a backbone from the reads, align, generate consensus
+sparc-cli consensus -i reads.fa -o out.consensus.fasta -k 1 -c 2 -t -0.1 --cov-radius 200
+
+# original Sparc CLI style: explicit backbone + blasr m5 alignments
+sparc-cli m5 -b backbone.fa -m reads.mapped.m5 -o out.consensus.fasta
+
+# SMRT subread BAM: one consensus per ZMW channel (ch tag), smicing-style;
+# subreads are grouped by channel, filtered by rq/cx/length, and each output
+# record is named `{rg_name}/{ch}` (RG resolved via @RG ID -> RN)
+sparc-cli bam -i subreads.bam -o out.consensus.fasta --min-rq 0.9 --max-passes 10
+
+# pipeline knobs (smicing PoaSetting heritage, defaults shown)
+#   --min-np 3  --min-identity 0.72  --min-rq 0  --min-length 10  --max-length 10000000
+```
+
+Verified end-to-end: `sparc-cli m5` on `sparc/testdata2/backbone-0.mapped.m5`
+reproduces `sparc/testdata2/out.consensus.fasta`. smicing's optional xpoa end
+repair is not ported (the FASTA header records the `start`/`end` backbone
+region the consensus covers instead).
+
 All inputs are validated before the algorithm runs; invalid input (k-mer
 out of range, backbone shorter than k, non-ACGT bases, inconsistent alignment
 lengths/spans, out-of-range coordinates, NaN/+inf threshold) returns a
@@ -124,7 +161,9 @@ preserved bug-compatible), and the unused `kmer_t*` variants.
 ## Repository layout
 
 ```
-sparc/          the publishable crate (name: sparc)
+sparc/          the library crate (name: sparc)
+sparc-cli/      the CLI crate (name: sparc-cli): backbone selection,
+                bandmap alignment, sparc consensus
 parity_tests/   dev-only crate: differential tests + benchmarks vs the C++ binding
 sparc/testdata2/  golden test data
 ```
@@ -142,14 +181,19 @@ as its differential oracle; the `sparc` crate itself is fully standalone.
 
 ### Releasing
 
-Pushing a `v*` tag triggers `.github/workflows/release.yml`, which verifies the
-tag against `sparc/Cargo.toml`, runs the test suite, `cargo package`-validates
-the crate, publishes it to crates.io, and creates a GitHub Release:
+Pushing a tag triggers `.github/workflows/release.yml`, which verifies the tag
+against the matching crate's `Cargo.toml`, runs the test suite, `cargo
+package`-validates the crate, publishes it to crates.io, and creates a GitHub
+Release:
 
 ```bash
-# bump sparc/Cargo.toml and CHANGELOG.md first
-git tag v0.7.0
-git push origin v0.7.0
+# release the sparc library: bump sparc/Cargo.toml and CHANGELOG.md first
+git tag v0.7.1
+git push origin v0.7.1
+
+# release sparc-cli: bump sparc-cli/Cargo.toml and CHANGELOG.md first
+git tag sparc-cli-v0.1.0
+git push origin sparc-cli-v0.1.0
 ```
 
 The publish job requires a `CARGO_REGISTRY_TOKEN` repository secret holding a

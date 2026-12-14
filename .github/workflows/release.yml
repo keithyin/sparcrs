@@ -1,7 +1,11 @@
 name: Release
 
-# 推送 v* tag 触发:
-#   1. verify —— tag 与 Cargo.toml 版本一致性校验、全量测试、cargo package 校验
+# 推送 tag 触发:
+#   v*             -> 发布 sparc 库
+#   sparc-cli-v*   -> 发布 sparc-cli
+#
+# 流程:
+#   1. verify —— tag 与对应 Cargo.toml 版本一致性校验、全量测试、cargo package 校验
 #   2. publish —— 发布 crates.io(需要仓库 secret CARGO_REGISTRY_TOKEN),
 #      成功后创建 GitHub Release(auto notes)
 #
@@ -10,7 +14,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "sparc-cli-v*"]
 
 permissions:
   contents: write
@@ -26,22 +30,32 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Resolve package from tag
+        id: pkg
+        run: |
+          if [[ "$GITHUB_REF_NAME" == sparc-cli-v* ]]; then
+            echo "package=sparc-cli" >> "$GITHUB_OUTPUT"
+            echo "tag_version=${GITHUB_REF_NAME#sparc-cli-v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "package=sparc" >> "$GITHUB_OUTPUT"
+            echo "tag_version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
       - name: Verify tag matches Cargo.toml version
         run: |
-          # workspace 下按包名取 sparc 的版本(packages 顺序不保证)
-          CARGO_VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name'] == 'sparc'))")
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PACKAGE="${{ steps.pkg.outputs.package }}"
+          CARGO_VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name'] == '$PACKAGE'))")
+          TAG_VERSION="${{ steps.pkg.outputs.tag_version }}"
           if [ "$CARGO_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::tag v$TAG_VERSION 与 Cargo.toml 版本 $CARGO_VERSION 不一致"
+            echo "::error::tag ${GITHUB_REF_NAME} 与 $PACKAGE Cargo.toml 版本 $CARGO_VERSION 不一致"
             exit 1
           fi
-          echo "tag v$TAG_VERSION == Cargo.toml $CARGO_VERSION ✓"
+          echo "tag ${GITHUB_REF_NAME} == $PACKAGE Cargo.toml $CARGO_VERSION ✓"
       - name: Test
         run: cargo test --release
       # 校验发布包内容(含 testdata2)且能独立构建;
       # parity_tests 是独立 workspace 的开发专用 crate,不发布
-      - name: Package sparc
-        run: cargo package -p sparc
+      - name: Package
+        run: cargo package -p "${{ steps.pkg.outputs.package }}"
 
   publish:
     name: publish to crates.io
@@ -53,8 +67,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Publish sparc
-        run: cargo publish -p sparc
+      - name: Resolve package from tag
+        id: pkg
+        run: |
+          if [[ "$GITHUB_REF_NAME" == sparc-cli-v* ]]; then
+            echo "package=sparc-cli" >> "$GITHUB_OUTPUT"
+          else
+            echo "package=sparc" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish
+        run: cargo publish -p "${{ steps.pkg.outputs.package }}"
       - name: Create GitHub Release
         run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
         env:

@@ -1,6 +1,35 @@
 # Changelog
 
-All notable changes to the `sparc` crate are documented here.
+All notable changes to the `sparc` and `sparc-cli` crates are documented here.
+
+## sparc-cli 0.1.0 (2026-12-14)
+
+### Added
+
+- `sparc-cli` crate (binary `sparc-cli`) driving the consensus pipeline
+  end-to-end, mirroring smicing's sparc draft stage
+  (`crates/smicing/src/sparc_draft`): read filtering/sorting by
+  length-deviation from the median (`filter_subreads_and_sort`), initial
+  backbone selection (first read after sorting), bandmap alignment of the
+  remaining reads against the backbone (same `build_aligner` k/w table,
+  hpc, EQX CIGAR output), `aligned_2_str` gap-column conversion (with
+  reverse-strand handling) and `sparc_consensus` generation. Falls back to
+  the backbone on too-few-passes / no-alignment / sparc errors, like
+  smicing's `set_cons_seq_according_to_subreads`. Subcommands:
+  - `consensus`: reads FASTA/FASTQ -> backbone selection + alignment +
+    consensus (CLI flags `k`/`c`/`t`/`--cov-radius` keep the original Sparc
+    CLI heritage; `--min-np`/`--min-identity`/`--min-length`/`--max-length`
+    mirror smicing's `PoaSetting`). smicing's xpoa end repair is not ported.
+  - `m5`: explicit backbone FASTA + blasr m5 alignments -> consensus
+    (original Sparc CLI style); reproduces `sparc/testdata2/out.consensus.fasta`.
+  - `bam`: SMRT subread BAM input (noodles-bam, no rust-htslib), mirroring
+    smicing's `io::sbr_reader`: records grouped by the `ch` tag into
+    channels, `cx`/`rq` aux tags drive the full-pass and min-rq filters
+    (`filter_subreads_and_sort`), channels named `{rg_name}/{ch}` via the
+    header's @RG `ID` -> `RN` mapping; one consensus per channel, falling
+    back to a raw subread when the channel fails (too few passes, no valid
+    subreads, length outliers) like `set_cons_seq_according_to_subreads`.
+    Channels are streamed one at a time.
 
 ## 0.7.0 (2026-10-06)
 

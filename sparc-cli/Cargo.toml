@@ -1,0 +1,28 @@
+[package]
+name = "sparc-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "CLI driving the sparc consensus algorithm: backbone selection from reads, bandmap alignment and sparc consensus generation"
+license = "MIT"
+repository = "https://github.com/keithyin/sparcrs"
+categories = ["science::bioinformatics", "command-line-utilities"]
+keywords = ["bioinformatics", "consensus", "sequencing", "long-reads"]
+
+[[bin]]
+name = "sparc-cli"
+path = "src/main.rs"
+
+[dependencies]
+sparc = { path = "../sparc", version = "0.7.0" }
+# same aligner smicing uses for its sparc pipeline (crates/smicing/src/sparc_draft)
+bandmap = { package = "bandmap-core", version = "2.0.0", default-features = false }
+clap = { version = "4", features = ["derive"] }
+thiserror = "2"
+# BAM input support (noodles, not rust-htslib)
+noodles-bam = "0.99"
+noodles-bgzf = "0.53"
+noodles-sam = "0.94"
+
+[dev-dependencies]
+tempfile = "3"

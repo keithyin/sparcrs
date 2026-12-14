@@ -14,7 +14,7 @@ name = "sparc-cli"
 path = "src/main.rs"
 
 [dependencies]
-sparc = { path = "../sparc", version = "0.7.0" }
+sparc = { path = "../sparc", version = "0.7.1" }
 # same aligner smicing uses for its sparc pipeline (crates/smicing/src/sparc_draft)
 bandmap = { package = "bandmap-core", version = "2.0.0", default-features = false }
 clap = { version = "4", features = ["derive"] }

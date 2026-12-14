@@ -316,6 +316,36 @@ mod tests {
         assert!(consensus.start.expect("start should be set") < consensus.end);
     }
 
+    /// 回归：尾部高覆盖分支节点不得进入滑窗最大覆盖度。
+    ///
+    /// 构造：backbone "ACGTAC"；13 条在首位插入 T 的 read 产生挂在 node0 上、
+    /// 覆盖度 13 的分支节点（arena 下标 6，即首个分支节点）；2 条全长 read 把
+    /// backbone 覆盖度抬到 3、主链边覆盖度抬到 3。
+    ///
+    /// 修复前：位置 4 的右半窗口会滑到分支节点（cov 13），自适应阈值变成
+    /// round(13*0.2)=3 而非 round(3*0.2)→下限 2，末节点得分 2 与前驱打平，
+    /// 终点停在 node4，共识尾部少一个碱基（"GTA"/end 5）。
+    /// 修复后：窗口只看 backbone，末节点得分 3 > 2，终点落在 node5
+    /// （"GTAC"/end 6）。
+    #[test]
+    fn test_tail_branch_node_must_not_broaden_coverage_window() {
+        let backbone = "ACGTAC";
+        let mut queries = Vec::new();
+        // 首位插入：每次在 node0 右侧创建一个 kmer=T 的分支节点（首个创建后复用）
+        for _ in 0..13 {
+            queries.push(Query::new("A-", "AT", 0, 1));
+        }
+        // 全长 read：抬高 backbone 节点覆盖度与主链边覆盖度
+        for _ in 0..2 {
+            queries.push(Query::new(backbone, backbone, 0, backbone.len()));
+        }
+
+        let consensus = sparc_consensus(backbone, &queries, &SparcConfig::default()).unwrap();
+        assert_eq!(consensus.seq, "GTAC");
+        assert_eq!(consensus.start, Some(2));
+        assert_eq!(consensus.end, 6);
+    }
+
     /// 回归：比对起始处即 mismatch 的 read 会在链首产生孤儿节点
     /// （不挂在任何 backbone 节点的右子图内），结果仍须非空。
     #[test]

@@ -9,6 +9,9 @@ use crate::{ScoringMethod, SparcConfig};
 
 /// 计算每个 backbone 位置的最大滑窗覆盖度（C++ `cov_vec`）。
 ///
+/// `nodes` 必须只包含 backbone 节点（arena 的前 `backbone_node_count` 个）：
+/// C++ 的 `cov_vec` 与 `node_vec` 等长，分支/孤儿节点不参与滑窗。
+///
 /// 与 C++ 逐行对应的增量式计算：半径先 clamp（由调用方完成），
 /// 窗口语义为 `[i - radius + 1, i + radius]`（移除先于加入），
 /// 计数归零即从有序结构中移除，空窗口时记 0。

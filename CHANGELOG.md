@@ -2,6 +2,21 @@
 
 All notable changes to the `sparc` and `sparc-cli` crates are documented here.
 
+## 0.7.1 (2026-12-14)
+
+### Fixed
+
+- Sliding-window max coverage (`cov_vec`) is now computed over the
+  backbone prefix only, matching the C++ implementation where `node_vec`
+  holds backbone nodes and branch/orphan nodes are not part of the
+  window. Previously the whole arena was passed in, so for positions
+  within `cov_radius` of the backbone end the right half of the window
+  picked up branch-node coverage. That inflated the adaptive threshold
+  (`round(max_cov * threshold)`) by one and lowered the last backbone
+  node's score, flipping endpoint selection and truncating the 3' end of
+  the consensus by 1–5 bases on affected inputs. Regression test:
+  `test_tail_branch_node_must_not_broaden_coverage_window`.
+
 ## sparc-cli 0.1.0 (2026-12-14)
 
 ### Added

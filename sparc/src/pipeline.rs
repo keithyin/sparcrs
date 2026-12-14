@@ -49,7 +49,12 @@ pub(crate) fn compute_consensus(
     if radius > graph.backbone_node_count {
         radius = graph.backbone_node_count;
     }
-    let window_max_coverage = compute_window_max_coverage(&graph.nodes, radius);
+    // C++ 的 cov_vec 只覆盖 backbone 节点（`node_vec` 是主链下标数组，
+    // 分支/孤儿节点不进入其中）。滑窗必须限制在 backbone 前缀内：arena 里
+    // 分支节点排在其后，若把 `graph.nodes` 整个传进去，末尾位置的右半窗口
+    // 会滑到分支节点，用分支覆盖度抬高自适应阈值，从而改变末节点得分与终点。
+    let window_max_coverage =
+        compute_window_max_coverage(&graph.nodes[..graph.backbone_node_count], radius);
 
     // 4. 最优路径
     find_best_path(&mut graph, config, &window_max_coverage);
